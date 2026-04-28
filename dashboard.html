@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Dashboard</title>
+
+  <style>
+    body {
+      margin: 0;
+      font-family: Arial;
+      background: #f4f6f9;
+    }
+
+    .header {
+      background: #667eea;
+      color: white;
+      padding: 15px;
+      text-align: center;
+      font-size: 20px;
+    }
+
+    .container {
+      padding: 20px;
+    }
+
+    input {
+      padding: 10px;
+      width: 200px;
+    }
+
+    button {
+      padding: 10px;
+      margin: 5px;
+      border: none;
+      border-radius: 5px;
+      cursor: pointer;
+    }
+
+    .add-btn {
+      background: green;
+      color: white;
+    }
+
+    .present {
+      background: #28a745;
+      color: white;
+    }
+
+    .absent {
+      background: #dc3545;
+      color: white;
+    }
+
+    .card {
+      background: white;
+      padding: 15px;
+      margin: 10px 0;
+      border-radius: 10px;
+      box-shadow: 0 5px 10px rgba(0,0,0,0.1);
+    }
+  </style>
+</head>
+
+<body>
+
+<div class="header">
+  Samyak Computer Classes Dashboard
+</div>
+
+<div class="container">
+
+  <input type="text" id="name" placeholder="Student Name">
+  <button class="add-btn" id="addBtn">Add Student</button>
+
+  <div id="list"></div>
+
+</div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/12.12.1/firebase-app.js";
+import { 
+  getAuth, 
+  onAuthStateChanged 
+} from "https://www.gstatic.com/firebasejs/12.12.1/firebase-auth.js";
+
+import { 
+  getFirestore, 
+  collection, 
+  addDoc, 
+  onSnapshot, 
+  doc, 
+  setDoc 
+} from "https://www.gstatic.com/firebasejs/12.12.1/firebase-firestore.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyCyhRxhr5KERn3ch6tbaIrnV790EfjS5k4",
+  authDomain: "attendance-f68d3.firebaseapp.com",
+  projectId: "attendance-f68d3",
+};
+
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db = getFirestore(app);
+
+let userId = "";
+
+// 🔥 Auth check
+onAuthStateChanged(auth, (user) => {
+  if (user) {
+    userId = user.uid;
+    loadStudents();
+  } else {
+    window.location = "index.html"; // 👈 fixed
+  }
+});
+
+// ➕ Add student
+document.getElementById("addBtn").onclick = async () => {
+  let studentName = document.getElementById("name").value;
+
+  if (!studentName) return;
+
+  await addDoc(collection(db, "users", userId, "students"), {
+    name: studentName
+  });
+
+  document.getElementById("name").value = "";
+};
+
+// 📅 Attendance
+function markAttendance(id, status) {
+  let date = new Date().toISOString().split("T")[0];
+
+  setDoc(doc(db, "users", userId, "students", id, "attendance", date), {
+    status: status
+  });
+}
+
+// 📥 Load students
+function loadStudents() {
+  onSnapshot(collection(db, "users", userId, "students"), (snapshot) => {
+    let list = document.getElementById("list");
+    list.innerHTML = "";
+
+    snapshot.forEach(docSnap => {
+      let student = docSnap.data();
+
+      let div = document.createElement("div");
+      div.className = "card";
+
+      div.innerHTML = `
+        <h3>${student.name}</h3>
+        <button class="present" onclick="markAttendance('${docSnap.id}','Present')">Present</button>
+        <button class="absent" onclick="markAttendance('${docSnap.id}','Absent')">Absent</button>
+      `;
+
+      list.appendChild(div);
+    });
+  });
+}
+
+// global access
+window.markAttendance = markAttendance;
+
+</script>
+
+</body>
+</html>
